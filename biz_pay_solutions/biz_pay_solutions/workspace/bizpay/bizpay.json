@@ -1,0 +1,43 @@
+{
+ "charts": [
+  {
+   "chart_name": "Payment Done",
+   "label": "Payment Done Details"
+  }
+ ],
+ "content": "[{\"id\":\"L-K5tXNPnL\",\"type\":\"custom_block\",\"data\":{\"custom_block_name\":\"Header Workspace BIZ Pay\",\"col\":12}},{\"id\":\"Cf68ljeB0P\",\"type\":\"chart\",\"data\":{\"chart_name\":\"Payment Done Details\",\"col\":12}},{\"id\":\"vHZJfLmCeN\",\"type\":\"custom_block\",\"data\":{\"custom_block_name\":\"Add Entry / Settings / Report - Biz Pay\",\"col\":12}}]",
+ "creation": "2025-10-13 12:29:10.629539",
+ "custom_blocks": [
+  {
+   "custom_block_name": "Header Workspace BIZ Pay",
+   "label": "Header Workspace BIZ Pay"
+  },
+  {
+   "custom_block_name": "Add Entry / Settings / Report - Biz Pay",
+   "label": "Add Entry / Settings / Report - Biz Pay"
+  }
+ ],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "home",
+ "idx": 3,
+ "indicator_color": "green",
+ "is_hidden": 0,
+ "label": "BizPay",
+ "links": [],
+ "modified": "2026-03-10 14:17:25.749520",
+ "modified_by": "Administrator",
+ "module": "Biz Pay Solutions",
+ "name": "BizPay",
+ "number_cards": [],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "roles": [],
+ "sequence_id": 27.0,
+ "shortcuts": [],
+ "title": "BizPay"
+}

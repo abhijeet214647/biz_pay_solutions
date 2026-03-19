@@ -1,0 +1,145 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "allow_rename": 1,
+ "autoname": "field:pd_party_name",
+ "creation": "2025-10-06 15:11:44.686353",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "pd_party_name",
+  "pd_bank_name",
+  "pd_account_name",
+  "column_break_gfet",
+  "pd_ifsc_code",
+  "pd_branch",
+  "pd_concerned_person_name",
+  "section_break_klva",
+  "pd_party_address",
+  "pd_pan_number",
+  "pd_mobile_number",
+  "pd_tds_percentage",
+  "gst_number",
+  "column_break_urzp",
+  "party_email_id",
+  "pd_company_email_id",
+  "pd_beneficiary_company_name"
+ ],
+ "fields": [
+  {
+   "fieldname": "pd_party_name",
+   "fieldtype": "Data",
+   "label": "Party Name",
+   "unique": 1
+  },
+  {
+   "fieldname": "pd_bank_name",
+   "fieldtype": "Data",
+   "label": "Bank Name",
+   "options": "Bank Details BPS"
+  },
+  {
+   "fieldname": "pd_account_name",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Account Number"
+  },
+  {
+   "fieldname": "column_break_gfet",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "pd_ifsc_code",
+   "fieldtype": "Data",
+   "label": "IFSC Code"
+  },
+  {
+   "fieldname": "pd_concerned_person_name",
+   "fieldtype": "Data",
+   "label": "Concerned Person Name"
+  },
+  {
+   "fieldname": "section_break_klva",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "pd_party_address",
+   "fieldtype": "Data",
+   "label": "Party Address"
+  },
+  {
+   "fieldname": "pd_pan_number",
+   "fieldtype": "Data",
+   "label": "PAN Number"
+  },
+  {
+   "fieldname": "pd_mobile_number",
+   "fieldtype": "Data",
+   "label": "Mobile Number"
+  },
+  {
+   "fieldname": "pd_tds_percentage",
+   "fieldtype": "Int",
+   "label": "TDS Percentage"
+  },
+  {
+   "fieldname": "party_email_id",
+   "fieldtype": "Data",
+   "label": "Party Email ID"
+  },
+  {
+   "fieldname": "pd_company_email_id",
+   "fieldtype": "Data",
+   "label": "Company Email ID"
+  },
+  {
+   "fieldname": "pd_beneficiary_company_name",
+   "fieldtype": "Data",
+   "label": "Beneficiary Company Name"
+  },
+  {
+   "fieldname": "column_break_urzp",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "gst_number",
+   "fieldtype": "Data",
+   "label": "GST Number"
+  },
+  {
+   "fieldname": "pd_branch",
+   "fieldtype": "Small Text",
+   "is_virtual": 1,
+   "label": "Branch Address"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2025-10-31 15:30:54.897553",
+ "modified_by": "Administrator",
+ "module": "Biz Pay Solutions",
+ "name": "Party Details BPS",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "translated_doctype": 1
+}

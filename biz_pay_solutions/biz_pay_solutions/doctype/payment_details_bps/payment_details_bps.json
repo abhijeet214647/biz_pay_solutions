@@ -1,0 +1,161 @@
+{
+ "actions": [],
+ "allow_import": 1,
+ "allow_rename": 1,
+ "autoname": "format:PD-{##}",
+ "creation": "2025-10-06 18:55:20.914097",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_break_dprd",
+  "amended_from",
+  "pd_date",
+  "pd_company_name",
+  "pd_project_name",
+  "pd_party_name",
+  "pd_category_name",
+  "pd_sub_category_name",
+  "pd_tds_percentage",
+  "pd_amount",
+  "pd_net_amount",
+  "pd_remark",
+  "pd_bank_name",
+  "pd_utr_number",
+  "pd_utr_date"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_break_dprd",
+   "fieldtype": "Section Break"
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "Payment Details BPS",
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "default": "Today",
+   "fieldname": "pd_date",
+   "fieldtype": "Date",
+   "in_filter": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Date"
+  },
+  {
+   "fetch_if_empty": 1,
+   "fieldname": "pd_company_name",
+   "fieldtype": "Link",
+   "in_filter": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Company Name",
+   "options": "Company Details BPS"
+  },
+  {
+   "fieldname": "pd_project_name",
+   "fieldtype": "Link",
+   "in_filter": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Project Name",
+   "options": "Project Details BPS"
+  },
+  {
+   "fieldname": "pd_category_name",
+   "fieldtype": "Link",
+   "label": "Category Name",
+   "options": "Category Details BPS"
+  },
+  {
+   "fieldname": "pd_sub_category_name",
+   "fieldtype": "Link",
+   "label": "Sub Category Name",
+   "options": "Sub Category Details BPS"
+  },
+  {
+   "fieldname": "pd_tds_percentage",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "TDS Percentage"
+  },
+  {
+   "fieldname": "pd_amount",
+   "fieldtype": "Currency",
+   "label": "Amount"
+  },
+  {
+   "fieldname": "pd_net_amount",
+   "fieldtype": "Currency",
+   "label": "Net Amount",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pd_remark",
+   "fieldtype": "Small Text",
+   "label": "Remark"
+  },
+  {
+   "fieldname": "pd_utr_number",
+   "fieldtype": "Data",
+   "label": "UTR Number",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pd_utr_date",
+   "fieldtype": "Data",
+   "label": "UTR Date",
+   "read_only": 1
+  },
+  {
+   "fieldname": "pd_party_name",
+   "fieldtype": "Link",
+   "in_filter": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Party Name",
+   "options": "Party Details BPS"
+  },
+  {
+   "fieldname": "pd_bank_name",
+   "fieldtype": "Data",
+   "label": "Approved by Bank",
+   "read_only": 1
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "is_submittable": 1,
+ "links": [],
+ "modified": "2026-03-09 14:16:00.028997",
+ "modified_by": "Administrator",
+ "module": "Biz Pay Solutions",
+ "name": "Payment Details BPS",
+ "naming_rule": "Expression",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "translated_doctype": 1
+}

@@ -3,6 +3,7 @@
 // Tracker theme. The data is the existing Biz Pay doctypes: nothing new is stored, the workflow stays as it is.
 
 (function () {
+// {% include "biz_pay_solutions/templates/includes/bizpay_updates.js" %}
 const API = "biz_pay_solutions.biz_pay_solutions.pay_api.";
 const IFSC_API = "biz_pay_solutions.biz_pay_solutions.api.get_ifsc_details";
 // DUX Digitech logo, embedded so the page needs no separate asset file (black on transparent; inverted in dark mode)
@@ -370,7 +371,13 @@ background:var(--bp-bg);border-radius:0;padding:0}
 .bp-filters,.bp-rfilters{grid-template-columns:repeat(2,minmax(0,1fr))}
 .bp-filters>:first-child{grid-column:1/-1}
 }
+.bp-app .bp-selall{display:none}
 @media (max-width:720px){
+.bp-app .bp-selall{display:flex;min-height:46px;padding:0 14px;margin-bottom:12px;background:var(--bp-surface);border:1px solid var(--bp-border);border-radius:12px}
+.bp-selall input,.bp-reg .bp-td-check input{width:20px;height:20px}
+.bp-selall:has(:disabled){cursor:default;color:var(--bp-muted)}
+.bp-selall small{margin-left:auto;text-align:right;font-weight:400}
+.bp-selall span{white-space:nowrap}
 .bp-filters,.bp-rfilters{grid-template-columns:1fr}
 .bp-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
 .bp-reg td.bp-td-check{justify-content:flex-start}
@@ -697,6 +704,8 @@ class BizPayApp {
 		this.pf = this.emptyFilters(); // the Payments list's filters
 		this.pg = { payments: { page: 1, size: 25 }, report: { page: 1, size: 25 }, master: { page: 1, size: 25 } }; // page + rows per page of each list
 		this.prows = [];
+		this.paymentRequest = 0;
+		this.paymentListState = "idle";
 		this.ptotal = { total: 0, amount: 0, net: 0 };
 		this.sel = new Set(); // names ticked in the list
 		this.kind = "pay"; // which report is open
@@ -708,6 +717,14 @@ class BizPayApp {
 		this.render();
 		this.initSelects();
 		this.bind();
+		// This page ships its own inline script and CSS. Don't reuse an old copy on the next Desk boot.
+		try { localStorage.removeItem("_page:biz_pay"); } catch (_) { /* storage may be disabled */ }
+		document.addEventListener("visibilitychange", () => {
+			if (!document.hidden) this.resumePayments();
+		});
+		window.addEventListener("pageshow", (event) => {
+			if (event.persisted) this.resumePayments();
+		});
 		frappe.router.on("change", () => {
 			if (frappe.get_route()[0] !== "biz_pay") {
 				this.stopDashboard();
@@ -1201,6 +1218,7 @@ class BizPayApp {
 		});
 
 		// payments list
+		root.on("click", ".bp-pay-retry", () => this.loadPayments(false));
 		root.on("input", ".bp-pf-search", (e) => {
 			window.clearTimeout(this.searchTimer);
 			const term = $(e.currentTarget).val();
@@ -1288,7 +1306,17 @@ class BizPayApp {
 
 	onShow() {
 		this.setChrome(true);
+		this.checkBizPayUpdate?.();
 		if (this.boot && this.tab === "dashboard") this.startDashboard();
+		this.resumePayments();
+	}
+
+	resumePayments() {
+		if (!this.boot || this.tab !== "payments" || frappe.get_route()[0] !== "biz_pay") return;
+		if (this.paymentListState === "loading" || this.sel.size || this.$(".bp-modal-back").length) return;
+		if (this.paymentListState === "error" || !this.prows.some((r) => this.canPick(r)) || Date.now() - this.paymentsLoadedAt > 60000) {
+			this.loadPayments(false);
+		}
 	}
 
 	refresh() {
@@ -1312,7 +1340,31 @@ class BizPayApp {
 		this.renderNav();
 		this.fillLists();
 		if (!this.can("payments", "create")) this.$(".bp-new-payment").hide();
-		this.startDashboard();
+		const restore = takeBizPayView("desk");
+		if (restore?.tab === "payments") {
+			this.pf.status = restore.status;
+			this.open("payments");
+		} else this.startDashboard();
+		this.checkBizPayUpdate = watchBizPayUpdates({
+			client: "desk",
+			active: () => !!this.boot && frappe.get_route()[0] === "biz_pay",
+			safe: () => this.safeToUpdate(),
+			snapshot: () => ({ tab: this.tab, status: this.pf.status }),
+		});
+	}
+
+	safeToUpdate() {
+		if (!["dashboard", "payments"].includes(this.tab) || this.formTouched || this.sel.size) return false;
+		if (this.paymentListState === "loading" || this.selOpen || $.active || frappe.request?.ajax_count) return false;
+		if ($(".bp-modal-back, .modal.show, [role=dialog]:visible, #freeze:visible").length) return false;
+		if (this.tab === "payments") {
+			const defaults = this.emptyFilters();
+			if (Object.keys(defaults).some((key) => key !== "status" && this.pf[key] !== defaults[key])) return false;
+		}
+		// A Desk refresh also affects drafts opened on another route in this same tab.
+		return !Object.values(window.locals || {}).some((docs) =>
+			docs && typeof docs === "object" && Object.values(docs).some((doc) => doc?.__unsaved)
+		);
 	}
 
 	/** The pick lists the filters and forms use (companies, projects, parties and so on). */
@@ -1462,6 +1514,7 @@ class BizPayApp {
 				<button type="button" class="bp-btn-ghost bp-pf-reset">${__("Reset")}</button>
 			</div></div>
 			<div class="bp-bulk" hidden></div>
+			<label class="bp-check bp-selall"><input type="checkbox" class="bp-pick-all" disabled><span>${__("Select all")}</span><small class="bp-tiny" aria-live="polite"></small></label>
 			<div class="bp-table-wrap"><table class="bp-table bp-reg"><thead><tr><th class="bp-th-check"><input type="checkbox" class="bp-pick-all" aria-label="${__("Select all")}"></th><th class="bp-sr">${__("Sr. No.")}</th><th>${__("Payment")}</th><th>${__("Date")}</th><th>${__("Company")}</th><th>${__("Project")}</th><th>${__("Party")}</th><th>${__("Category")}</th><th>${__("Amount")}</th><th>${__("Net Amount")}</th><th>${__("Status")}</th><th></th></tr></thead><tbody data-payments></tbody></table></div>
 			<div class="bp-more"><span class="bp-count"></span></div>${this.pagerBox("payments")}`;
 	}
@@ -1498,6 +1551,7 @@ class BizPayApp {
 	/** A row can be ticked when some bulk action could apply to it for this user. */
 	canPick(r) {
 		const a = this.boot ? this.boot.actions : {};
+		if (Number(r.docstatus) === 2) return false;
 		return (r.workflow_state === "New" && (a.Approve || this.can("payments", "write"))) || (r.workflow_state === "Approved" && a["Add UTR"]);
 	}
 
@@ -1505,20 +1559,36 @@ class BizPayApp {
 	async loadPayments(reset) {
 		const g = this.pg.payments;
 		if (reset) g.page = 1;
+		const request = ++this.paymentRequest;
+		// A response to an earlier filter must never replace the current list or its checkboxes.
+		this.paymentListState = "loading";
+		this.prows = [];
+		this.sel.clear();
+		this.paintBulk();
+		this.$(".bp-count").text("");
+		this.$('[data-pager="payments"]').prop("hidden", true);
+		this.$("[data-payments]").html(`<tr><td class="bp-empty" colspan="12">${__("Loading payments…")}</td></tr>`);
 		let data;
 		try {
 			data = await this.call("list_payments", { ...this.pf, start: (g.page - 1) * g.size, page_length: g.size });
+			if (!data || !Array.isArray(data.rows)) throw new Error("Invalid payment list");
 		} catch (e) {
+			if (request !== this.paymentRequest) return;
+			this.paymentListState = "error";
+			this.paintPickAll();
+			this.$("[data-payments]").html(`<tr><td class="bp-empty" colspan="12">${__("Could not load payments.")} <button type="button" class="bp-btn-ghost bp-btn-sm bp-pay-retry">${__("Retry")}</button></td></tr>`);
 			return;
 		}
+		if (request !== this.paymentRequest) return;
 		if (!data.rows.length && data.total && g.page > 1) {
 			g.page = Math.ceil(data.total / g.size); // the last page was emptied meanwhile
 			return this.loadPayments(false);
 		}
+		this.paymentListState = "ready";
+		this.paymentsLoadedAt = Date.now();
 		this.prows = data.rows;
 		this.pstart = (g.page - 1) * g.size;
 		this.ptotal = { total: data.total, amount: data.amount, net: data.net };
-		this.sel.clear(); // the ticks belong to the page that is on screen
 		this.paintRows();
 		this.paintBulk();
 		this.$(".bp-count").text(this.prows.length ? `${__("{0} payment(s)", [data.total])} · ${__("Amount")} ${money(data.amount)} · ${__("Net")} ${money(data.net)}` : "");
@@ -1533,8 +1603,24 @@ class BizPayApp {
 				? rows.map((r, i) => this.paymentRow(r, base + i + 1)).join("")
 				: `<tr><td class="bp-empty" colspan="12">${__("No payments found")}</td></tr>`
 		);
-		const pickable = rows.filter((r) => this.canPick(r));
-		this.$(".bp-pick-all").prop("checked", pickable.length > 0 && pickable.every((r) => this.sel.has(r.name)));
+	}
+
+	/** "Select all": the header box on desktop, the bar above the cards on phones. */
+	paintPickAll() {
+		const pickable = (this.prows || []).filter((r) => this.canPick(r));
+		const ticked = pickable.filter((r) => this.sel.has(r.name)).length;
+		const hint = this.paymentListState === "loading" ? __("Loading…") :
+			this.paymentListState === "error" ? __("List unavailable") :
+			pickable.length ? __("On this page") : __("No eligible payments");
+		const label = pickable.length ? `${__("Select all")} (${pickable.length})` : __("Select all");
+		this.$(".bp-pick-all")
+			.prop("disabled", !pickable.length)
+			.attr("title", hint)
+			.attr("aria-label", `${label} · ${hint}`)
+			.prop("checked", pickable.length > 0 && ticked === pickable.length)
+			.prop("indeterminate", ticked > 0 && ticked < pickable.length);
+		this.$(".bp-selall span").text(label);
+		this.$(".bp-selall small").text(hint);
 	}
 
 	/** Only a New payment can be edited or deleted; once it is Approved (or Completed) it is final. */
@@ -1574,6 +1660,7 @@ class BizPayApp {
 
 	/** The bar that appears when payments are ticked: what is selected and the actions that apply. */
 	paintBulk() {
+		this.paintPickAll();
 		const bar = this.$(".bp-bulk");
 		const chosen = this.selectedRows();
 		if (!chosen.length) {

@@ -1,4 +1,18 @@
-# BizPay - New UI (branch `Development-New-Ui`)
+# BizPay - New UI
+
+## Mobile selection and updates
+
+- On Payments, Select all applies to eligible rows on the current Desk page or the rows already loaded on mobile.
+  It stays disabled while the list is unavailable or no eligible rows exist. A failed list request can be retried.
+- Existing payment permissions and workflow actions still apply. Neither client grants roles.
+- The active app checks for a new revision every minute and on return to the foreground.
+  Reload waits for an idle screen. Finish edits, close dialogs and clear selections before updating.
+  Only the tab and payment status carry over. The first deployment requires opening the updated page once.
+- Deploy the two pages, `www/bizpay/m.py`, `ui_updates.py` and `templates/includes/bizpay_updates.js` together
+  on the site the client uses. Revision changes are detected from file contents, without a manual version bump.
+  The APK in this repository loads `https://apps.duxdigitech.in/bizpay/m`. A deployment to another site
+  does not change that APK's server.
+- Run `node --test tests/bizpay_updates.test.cjs` to check update handling without a live session.
 
 What this branch adds on top of `main`:
 

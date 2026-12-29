@@ -204,6 +204,20 @@ svg{display:block;flex:0 0 auto}
 .prow.sel{border-color:var(--iris);background:linear-gradient(var(--iris-tint),var(--iris-tint)),var(--bg-card)}
 .chk{width:22px;height:22px;border-radius:7px;border:1.5px solid var(--hairline-2);display:grid;place-items:center;color:#fff;flex:0 0 auto;margin-top:1px;transition:all .18s}
 .chk.on{background:var(--iris);border-color:var(--iris)}
+.chk[data-act]{position:relative;cursor:pointer}
+.chk[data-act]::after{content:'';position:absolute;inset:-11px}
+.chk.none{visibility:hidden}
+.chk.part{background:var(--iris);border-color:var(--iris)}
+.chk.part i{display:block;width:10px;height:2px;border-radius:1px;background:#fff}
+.suml{display:flex;align-items:center;gap:4px 12px;min-width:0;flex-wrap:wrap}
+#psum .sumrow{flex-wrap:wrap;column-gap:12px;row-gap:4px;padding-top:4px}
+#psum .sumrow>span{white-space:nowrap}
+#psum .sumrow>span:last-child{margin-left:auto}
+.selall:disabled{color:var(--text-secondary);cursor:default}
+.selall:disabled .chk{background:var(--bg-card);opacity:.65}
+#psum .selall{min-height:44px}
+#psum .pick-note{white-space:normal;font-size:var(--fs-meta);color:var(--text-secondary)}
+.selall{display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:0;margin:0 0 0 13px;font:inherit;color:var(--iris);font-weight:500;cursor:pointer;white-space:nowrap}
 .pr-main{flex:1;min-width:0}
 .pr-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .pr-party{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
@@ -223,7 +237,7 @@ svg{display:block;flex:0 0 auto}
 /* selection bar */
 #selbar{position:absolute;left:12px;right:12px;bottom:calc(var(--sab) + 74px);z-index:8;padding:12px 12px 12px 16px;border-radius:var(--r-xl);border:1px solid var(--iris);background:var(--bg-card);box-shadow:var(--shadow-pop),0 0 0 4px var(--iris-tint);display:flex;flex-direction:column;gap:10px;animation:rise .35s var(--spring) both}
 #selbar .sb-top{display:flex;align-items:center;gap:10px}
-#selbar .sb-btns{display:flex;gap:8px}
+#selbar .sb-btns{display:flex;gap:8px;flex-wrap:wrap}
 #selbar .sb-btns .btn{flex:1}
 #selbar .sb-btns .btn.primary{flex:1.6}
 #selbar .info{flex:1;min-width:0}
@@ -433,7 +447,20 @@ const ASSETS = {"mark":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAACMCA
    on the Frappe site. Everything else is UI.
    ============================================================ */
 const LIVE = !!window.BIZPAY_LIVE;
-const VERSION = '1.0.0';
+const VERSION = '1.0.3';
+// {% include "biz_pay_solutions/templates/includes/bizpay_updates.js" %}
+let checkBizPayUpdate;
+function startMobileUpdates() {
+  if (!LIVE || checkBizPayUpdate) return;
+  checkBizPayUpdate = watchBizPayUpdates({
+    client: 'mobile', initial: '{{ bizpay_revision | default("") }}',
+    active: () => !!S.boot,
+    safe: () => !S.pages.length && !S.sheets.length && !S.home.loading && !S.pay.loading &&
+      !S.pay.sel.size && !S.pay.selMode && (S.tab !== 'pay' ||
+        (!S.pay.f.search && !FILTER_DEFS.some(([key]) => S.pay.f[key]) && S.pay.rows.length <= PAGE)),
+    snapshot: () => ({ tab: S.tab, status: S.pay.f.status })
+  });
+}
 
 /* ---------- helpers ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -640,10 +667,15 @@ const firstName = () => String((S.boot && S.boot.full_name) || '').split(' ')[0]
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const catText = (r) => [r.pd_category_name, r.pd_sub_category_name].filter(Boolean).join(' › ');
 
+/* the desk's rule for the checkbox: a New payment can be approved or re-dated, an Approved one can get its UTR */
+function canPick(r) { const a = (S.boot && S.boot.actions) || {}; return +r.docstatus !== 2 && ((r.workflow_state === 'New' && !!(a.Approve || can('payments', 'write'))) || (r.workflow_state === 'Approved' && !!a['Add UTR'])); }
 function payRow(r, select) {
   const sel = S.pay.sel.has(r.name);
+  const box = !select ? '' : canPick(r)
+    ? `<span class="chk${sel ? ' on' : ''}" data-act="pickTap" data-name="${esc(r.name)}" role="checkbox" aria-checked="${sel}" aria-label="Select ${esc(r.name)}">${sel ? ic('check', 14, 2.6) : ''}</span>`
+    : '<span class="chk none" aria-hidden="true"></span>';
   return `<div class="prow${sel ? ' sel' : ''}" data-act="rowTap" data-name="${esc(r.name)}" role="button" tabindex="0">
-    ${select ? `<span class="chk${sel ? ' on' : ''}">${sel ? ic('check', 14, 2.6) : ''}</span>` : ''}
+    ${box}
     <div class="pr-main">
       <div class="pr-top"><span class="pr-party">${esc(r.pd_party_name)}</span><span class="n pr-amt">${inr(r.pd_net_amount)}</span></div>
       <div class="pr-sub">${esc(r.pd_company_name)} · ${esc(r.pd_project_name)}</div>
@@ -696,7 +728,15 @@ async function startSession(role) {
     S.pay.stale = true; S.pay.loaded = false; S.pay.rows = []; S.pay.sel.clear(); S.pay.selMode = false;
     S.pay.f = { search: '', status: '', company: '', project: '', party: '', bank: '', category: '', from_date: '', to_date: '' };
     $('#login').classList.add('hide'); $('#shell').classList.remove('hide'); $('#tabview').dataset.tab = '';
+    const restore = LIVE ? takeBizPayView('mobile') : null;
+    if (restore && ['pay', 'reports', 'more'].includes(restore.tab)) {
+      S.tab = restore.tab; S.tabLayer = true; depth = 1;
+      try { history.replaceState({ bp: 1 }, ''); } catch (_) { HIST_OK = false; }
+      if (S.tab === 'pay') S.pay.f.status = restore.status;
+    }
     renderTop(); renderTabbar(); renderTab(); loadHome();
+    if (S.tab === 'pay') loadPayments(true);
+    startMobileUpdates();
   } catch (e) {
     btns.forEach((b) => b.removeAttribute('disabled'));
     if (!LIVE) return renderLogin(errMsg(e));
@@ -758,13 +798,13 @@ function renderTab(force) {
   renderSelbar();
 }
 function switchTab(t) {
-  if (S.tab === t) { $('#tabview').scrollTo({ top: 0 }); return; }
+  if (S.tab === t) { $('#tabview').scrollTo({ top: 0 }); if (t === 'pay') resumePayments(); return; }
   if (t === 'home' && S.tabLayer) { goBack(); return; } /* the popstate handler drops the tab layer and shows Home */
   if (t !== 'home' && !S.tabLayer) { S.tabLayer = true; pushLayer(); }
   S.tab = t; S.pay.selMode = false; S.pay.sel.clear();
   renderTop(); renderTabbar(); renderTab(true); $('#tabview').scrollTop = 0;
   if (t === 'home' && S.home.stale) loadHome();
-  if (t === 'pay' && (S.pay.stale || !S.pay.loaded)) loadPayments(true);
+  if (t === 'pay') loadPayments(true);
 }
 function go(tab, o = {}) {
   if (tab !== 'home' && !S.tabLayer) { S.tabLayer = true; pushLayer(); }
@@ -808,18 +848,35 @@ function homeView() {
 
 /* ---------- PAYMENTS ---------- */
 let payReq = 0, qT;
+// Revalidate a restored list without discarding an active selection, a form or extra pages.
+function resumePayments() {
+  const p = S.pay;
+  if (!S.boot || S.tab !== 'pay' || S.pages.length || S.sheets.length || p.loading || p.sel.size) return;
+  if (p.rows.length > PAGE) return;
+  if (p.listError || !p.rows.some(canPick) || Date.now() - p.loadedAt > 60000) loadPayments(true);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) resumePayments(); });
+window.addEventListener('pageshow', (e) => { if (e.persisted) resumePayments(); });
 function payArgs(start) { const f = S.pay.f; return { search: f.search, status: f.status, company: f.company, project: f.project, party: f.party, bank: f.bank, category: f.category, from_date: f.from_date, to_date: f.to_date, start, page_length: PAGE }; }
 async function loadPayments(reset) {
-  const my = ++payReq, p = S.pay; p.loading = true;
-  if (reset) { p.rows = []; p.map = {}; }
-  renderTop(); if (S.tab === 'pay') renderPayParts();
+  const p = S.pay;
+  if (!reset && (p.loading || !p.loaded)) return;
+  const my = ++payReq;
+  p.loading = true; p.listError = false;
+  if (reset) {
+    clearTimeout(qT);
+    p.rows = []; p.map = {}; p.loaded = false; p.sel.clear();
+  }
+  renderTop(); if (S.tab === 'pay') { renderPayParts(); renderSelbar(); }
   try {
     const r = await api('list_payments', payArgs(reset ? 0 : p.rows.length));
     if (my !== payReq) return;
+    if (!r || !Array.isArray(r.rows)) throw new Error('Could not load payments.');
+    p.loadedAt = Date.now();
     p.rows = reset ? r.rows : p.rows.concat(r.rows); p.total = r.total; p.amount = r.amount; p.net = r.net; p.stale = false; p.loaded = true;
     p.map = Object.fromEntries(p.rows.map((x) => [x.name, x]));
-    p.sel.forEach((n) => { if (!p.map[n]) p.sel.delete(n); });
-  } catch (e) { if (my === payReq) toast(errMsg(e), 'err'); }
+    p.sel.forEach((n) => { if (!p.map[n] || !canPick(p.map[n])) p.sel.delete(n); });
+  } catch (e) { if (my === payReq) { p.listError = true; toast(errMsg(e), 'err'); } }
   if (my === payReq) { p.loading = false; if (S.tab === 'pay') { renderPayParts(reset); renderSelbar(); } if (S.home.stale && !S.home.loading) loadHome(); }
 }
 function payShell() {
@@ -833,38 +890,44 @@ function renderPayParts(fresh) {
   $('#chips').innerHTML = [['', 'All'], ['New', 'New'], ['Approved', 'Approved'], ['Completed', 'Completed']].map(([v, l]) => `<button class="chip${f.status === v ? ' on' : ''}" data-act="status" data-v="${v}">${l}${st && v ? `<span class="c">${st[v].count}</span>` : ''}</button>`).join('');
   const pills = FILTER_DEFS.filter(([k]) => f[k]).map(([k, l, i]) => `<span class="pill">${ic(i, 14)}<span class="k">${l}:</span><b>${esc(/date/.test(k) ? dmy(f[k]) : f[k])}</b><button data-act="rmFilter" data-k="${k}" aria-label="Remove ${l} filter">${ic('close', 12, 2)}</button></span>`);
   $('#ppills').innerHTML = pills.length ? `<div class="pills"><span class="eyebrow">Showing results for</span>${pills.join('')}</div>` : '';
-  const sel = p.selMode;
-  $('#psum').innerHTML = p.loaded || p.rows.length ? `<div class="sumrow"><span><b class="n">${p.total}</b> record${p.total === 1 ? '' : 's'}${sel && p.rows.length ? ` · <button class="link" style="color:var(--iris);font-weight:500" data-act="selAll">${p.sel.size >= p.rows.length ? 'Clear selection' : 'Select all shown'}</button>` : ''}</span><span>Net <b class="n">${inr(p.net)}</b></span></div>` : '';
+  const picks = p.rows.filter(canPick), allOn = picks.length > 0 && picks.every((r) => p.sel.has(r.name));
+  const some = !allOn && picks.some((r) => p.sel.has(r.name));
+  const label = picks.length ? `Select all (${picks.length})` : 'Select all';
+  const note = p.loading ? 'Loading…' : !p.loaded ? (p.listError ? 'List unavailable' : 'Loading…') :
+    !picks.length ? 'No eligible payments' : p.rows.length < p.total ? 'Loaded payments only' : '';
+  const selAll = `<button type="button" class="selall" data-act="selAll" role="checkbox" ${!picks.length || p.loading ? 'disabled' : ''} aria-checked="${allOn ? 'true' : some ? 'mixed' : 'false'}"><span class="chk${allOn ? ' on' : some ? ' part' : ''}">${allOn ? ic('check', 14, 2.6) : some ? '<i></i>' : ''}</span>${label}</button>`;
+  const totals = p.loaded ? `<span><b class="n">${p.total}</b> record${p.total === 1 ? '' : 's'}</span>` : '';
+  const net = p.loaded ? `<span>Net <b class="n">${inr(p.net)}</b></span>` : '';
+  $('#psum').innerHTML = `<div class="sumrow"><span class="suml">${selAll}${note ? `<span class="pick-note" role="status">${note}</span>` : ''}${totals}</span>${net}</div>`;
   let list = '';
   if (p.loading && !p.rows.length) list = skels(5);
+  else if (p.listError && !p.rows.length) list = empty('refresh', 'Could not load payments', 'Check your connection and try again.', '<button class="btn secondary sm" data-act="retryList">Retry</button>');
   else if (!p.rows.length) list = empty('search', 'No payments found', f.search || pills.length || f.status ? 'Try a different search or clear the filters.' : 'There are no payments yet.', f.search || pills.length || f.status ? `<button class="btn secondary sm" data-act="clearAll">Clear filters</button>` : '');
-  else list = p.rows.map((r) => payRow(r, sel)).join('');
+  else list = p.rows.map((r) => payRow(r, picks.length > 0)).join('');
   $('#plist').innerHTML = list;
-  $('#pmore').innerHTML = p.rows.length && p.rows.length < p.total ? `<button class="btn secondary sm${p.loading ? ' busy' : ''}" data-act="more">Load more · ${p.total - p.rows.length} left</button>` : '';
+  $('#pmore').innerHTML = p.rows.length && p.rows.length < p.total ? `<button class="btn secondary sm${p.loading ? ' busy' : ''}" data-act="more" ${p.loading ? 'disabled' : ''}>${p.listError ? 'Retry' : 'Load more'} · ${p.total - p.rows.length} left</button>` : '';
   const q = $('#qclr'); if (q) q.classList.toggle('hide', !f.search);
 }
 function selRows() { return [...S.pay.sel].map((n) => S.pay.map[n]).filter(Boolean); }
 function renderSelbar() {
-  const el = $('#selbar'), show = S.tab === 'pay' && S.pay.selMode;
+  const el = $('#selbar'), show = S.tab === 'pay' && (S.pay.selMode || S.pay.sel.size > 0);
   $('#tabview').style.paddingBottom = show ? 'calc(var(--sab) + 210px)' : '';
   if (!show) { el.classList.add('hide'); el.innerHTML = ''; return; }
   el.classList.remove('hide');
-  const rows = selRows(), states = [...new Set(rows.map((r) => r.workflow_state))], one = states.length === 1 ? states[0] : '';
-  const net = rows.reduce((s, r) => s + r.pd_net_amount, 0), b = S.boot;
+  const rows = selRows(), news = rows.filter((r) => r.workflow_state === 'New').length, appr = rows.filter((r) => r.workflow_state === 'Approved').length;
+  const net = rows.reduce((s, r) => s + r.pd_net_amount, 0), b = S.boot, n = (k) => (news && appr ? ` (${k})` : '');
   let info, btns = '';
-  if (!rows.length) info = `<b>Select payments</b><span>Tap rows to approve, add UTR or set today's date</span>`;
-  else if (!one) info = `<b>${rows.length} selected</b><span>Choose payments with the same status</span>`;
+  if (!rows.length) info = `<b>Select payments</b><span>Tick payments to approve, add UTR or set today's date</span>`;
   else {
-    info = `<b>${rows.length} ${one}</b><span class="n">${inr(net)} net</span>`;
-    if (one === 'New') {
-      if (b.actions.Approve) btns += `<button class="btn primary sm" data-act="bulkApprove">${ic('shield', 16)}Approve</button>`;
-      if (can('payments', 'write')) btns += `<button class="btn secondary sm" data-act="bulkDate" title="Set today's date">${ic('calendar', 16)}Today</button>`;
-      if (!btns) info = `<b>${rows.length} New</b><span>You can't approve payments</span>`;
-    } else if (one === 'Approved') {
-      if (b.actions['Add UTR']) btns += `<button class="btn primary sm" data-act="bulkUtr">${ic('receipt', 16)}Add UTR</button>`; else info = `<b>${rows.length} Approved</b><span>You can't add UTR</span>`;
-    } else info = `<b>${rows.length} Completed</b><span>Completed payments are final</span>`;
+    info = `<b>${rows.length} selected</b><span class="n">${inr(net)} net</span>`;
+    if (news && b.actions.Approve) btns += `<button class="btn primary sm" data-act="bulkApprove">${ic('shield', 16)}Approve${n(news)}</button>`;
+    if (appr && b.actions['Add UTR']) btns += `<button class="btn primary sm" data-act="bulkUtr">${ic('receipt', 16)}Add UTR${n(appr)}</button>`;
+    if (news && can('payments', 'write')) btns += `<button class="btn secondary sm" data-act="bulkDate" title="Set today's date">${ic('calendar', 16)}Today${n(news)}</button>`;
+    if (!btns) info = `<b>${rows.length} selected</b><span>You can't act on these payments</span>`;
   }
-  el.innerHTML = `<div class="sb-top"><div class="info">${info}</div><button class="iconbtn sm" data-act="selMode" aria-label="Done selecting">${ic('close', 16)}</button></div>${btns ? `<div class="sb-btns">${btns}</div>` : ''}`;
+  el.innerHTML = `<div class="sb-top"><div class="info">${info}</div><button class="iconbtn sm" data-act="selDone" aria-label="Done selecting">${ic('close', 16)}</button></div>${btns ? `<div class="sb-btns">${btns}</div>` : ''}`;
+  /* the buttons may take two lines: keep the last payment clear of the bar */
+  $('#tabview').style.paddingBottom = `calc(var(--sab) + ${Math.max(210, el.offsetHeight + 104)}px)`;
 }
 
 /* ---------- REPORTS tab ---------- */
@@ -1409,13 +1472,16 @@ const ACT = {
   tab: (el) => switchTab(el.dataset.tab),
   theme: () => setTheme(isDark() ? 'light' : 'dark'),
   setTheme: (el) => setTheme(el.dataset.v),
-  refresh: () => { S.home.stale = true; loadHome(); toast('Refreshing…'); },
+  refresh: () => { invalidate(); loadHome(); toast('Refreshing…'); },
   goPay: (el) => go('pay', { status: el.dataset.status, selMode: !!el.dataset.sel }),
   status: (el) => { S.pay.f.status = el.dataset.v; loadPayments(true); },
   more: () => loadPayments(false),
-  rowTap: (el) => { if (S.pay.selMode && S.tab === 'pay') { const n = el.dataset.name; S.pay.sel.has(n) ? S.pay.sel.delete(n) : S.pay.sel.add(n); renderPayParts(); renderSelbar(); } else openDetail(el.dataset.name); },
+  retryList: () => loadPayments(true),
+  rowTap: (el) => { const n = el.dataset.name; if (S.pay.selMode && S.tab === 'pay' && S.pay.map[n] && canPick(S.pay.map[n])) { S.pay.sel.has(n) ? S.pay.sel.delete(n) : S.pay.sel.add(n); renderPayParts(); renderSelbar(); } else openDetail(n); },
+  pickTap: (el) => { const n = el.dataset.name; S.pay.sel.has(n) ? S.pay.sel.delete(n) : S.pay.sel.add(n); renderPayParts(); renderSelbar(); },
   selMode: () => { S.pay.selMode = !S.pay.selMode; if (!S.pay.selMode) S.pay.sel.clear(); renderTop(); renderPayParts(); renderSelbar(); },
-  selAll: () => { const p = S.pay; if (p.sel.size >= p.rows.length) p.sel.clear(); else p.rows.forEach((r) => p.sel.add(r.name)); renderPayParts(); renderSelbar(); },
+  selDone: () => { S.pay.selMode = false; S.pay.sel.clear(); renderTop(); renderPayParts(); renderSelbar(); },
+  selAll: () => { const p = S.pay, picks = p.rows.filter(canPick); if (picks.length && picks.every((r) => p.sel.has(r.name))) p.sel.clear(); else picks.forEach((r) => p.sel.add(r.name)); renderPayParts(); renderSelbar(); },
   clearSearch: () => { S.pay.f.search = ''; $('#q').value = ''; loadPayments(true); },
   clearAll: () => { S.pay.f = { search: '', status: '', company: '', project: '', party: '', bank: '', category: '', from_date: '', to_date: '' }; $('#q').value = ''; renderTop(); loadPayments(true); },
   rmFilter: (el) => { S.pay.f[el.dataset.k] = ''; renderTop(); loadPayments(true); },
@@ -1436,9 +1502,9 @@ const ACT = {
   detailUtr: () => openUtr([topPage().data]),
   askDelete: () => { const pg = topPage(), r = pg.data; confirmSheet({ title: 'Delete payment?', text: `<b class="n" style="color:var(--text-primary)">${esc(r.name)}</b> — ${esc(r.pd_party_name)}, ${inr(r.pd_net_amount)}. This can't be undone.`, ok: 'Delete', danger: true,
     run: async () => { await api('delete_payment', { name: r.name }); invalidate(); goBack(2); toast(`${r.name} deleted`); } }); },
-  bulkApprove: () => { const rows = selRows(); if (rows.length) openApprove(rows); },
-  bulkUtr: () => { const rows = selRows(); if (rows.length) openUtr(rows); },
-  bulkDate: () => { const rows = selRows(); if (!rows.length) return; confirmSheet({ title: "Set today's date?", text: `${rows.length} New payment${rows.length === 1 ? '' : 's'} will be dated <b class="n" style="color:var(--text-primary)">${dmy(todayStr())}</b>.`, ok: 'Update dates',
+  bulkApprove: () => { const rows = selRows().filter((r) => r.workflow_state === 'New'); if (rows.length) openApprove(rows); },
+  bulkUtr: () => { const rows = selRows().filter((r) => r.workflow_state === 'Approved'); if (rows.length) openUtr(rows); },
+  bulkDate: () => { const rows = selRows().filter((r) => r.workflow_state === 'New'); if (!rows.length) return; confirmSheet({ title: "Set today's date?", text: `${rows.length} New payment${rows.length === 1 ? '' : 's'} will be dated <b class="n" style="color:var(--text-primary)">${dmy(todayStr())}</b>.`, ok: 'Update dates',
     run: async () => { const res = await api('update_dates', { names: rows.map((r) => r.name) }); finishBulk(topSheet(), res, 'updated', rows); } }); },
   bankPick: (el) => { const sh = topSheet(); sh.bank = sh.opts[+el.dataset.i].bank; renderLayers(); },
   doApprove: () => doApprove(), doUtr: () => doUtr(), doConfirm: () => doConfirm(),
@@ -1558,8 +1624,9 @@ document.addEventListener('change', (e) => { const el = e.target; if (el.type ==
      sheet/page, else leave selection mode, else go from another tab to Home, else exit. */
   const cap = window.Capacitor, NativeApp = cap && cap.Plugins && cap.Plugins.App;
   if (isNative() && NativeApp && NativeApp.addListener) {
+    NativeApp.addListener('appStateChange', (state) => { if (state.isActive) checkBizPayUpdate?.(); });
     NativeApp.addListener('backButton', () => {
-      if (S.boot && !S.pages.length && !S.sheets.length && S.tab === 'pay' && S.pay.selMode) { ACT.selMode(); return; }
+      if (S.boot && !S.pages.length && !S.sheets.length && S.tab === 'pay' && (S.pay.selMode || S.pay.sel.size)) { ACT.selDone(); return; }
       if (depth > 0) { goBack(); return; }
       NativeApp.exitApp();
     });
